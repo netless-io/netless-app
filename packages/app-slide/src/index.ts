@@ -210,9 +210,14 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any).slideController = slideController;
       }
+      const initializationGeneration = (context as any).initializationGeneration;
       slideController.readyPromise
         .then(() => {
           if (disposed) return;
+          context.dispatchAppEvent("initializationStateChange", {
+            status: "success", appGeneration: initializationGeneration,
+            ...slideController.initializationReadyTime,
+          });
           options.onReady();
         })
         .catch(error => {

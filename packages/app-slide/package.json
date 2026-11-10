@@ -20,7 +20,8 @@
     "prepublishOnly": "npm run test && node ../../scripts/test-runtime-lifecycle.cjs && npm run test:media:release",
     "test:volume:e2e": "APP_SLIDE_E2E_DIAGNOSTIC=volume node test/browser-media-e2e/run.mjs",
     "test:volume:matrix": "node test/browser-media-e2e/volume-matrix.mjs",
-    "build:app": "vite build --mode app && npm run types && node scripts/build-app-es5.mjs"
+    "build:app": "vite build --mode app && npm run types && node scripts/build-app-es5.mjs",
+    "test:initialization": "node test/initialization-ready.cjs"
   },
   "files": [
     "src",
