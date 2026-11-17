@@ -101,7 +101,7 @@ export interface AppOptions
   /** Specify the behavior after hiding the slide; Freeze will destroy the slide and replace it with a snapshot, while Pause simply pauses the slide @default: 'frozen' */
   invisibleBehavior?: "frozen" | "pause";
   /** just readonly, no operate silder */
-  justSildeReadonly?: true;
+  justSildeReadonly?: boolean;
   /** enable arrow-key navigation @default true */
   enableHotKey?: boolean;
   /** footer navigation button behavior @default 'page' */
