@@ -226,7 +226,8 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
         .then(() => {
           if (disposed) return;
           context.dispatchAppEvent("roomInitializationProgress", {
-            status: "success", appGeneration: initializationGeneration,
+            status: "success",
+            appGeneration: initializationGeneration,
             ...slideController.initializationReadyTime,
           });
           options.onReady();

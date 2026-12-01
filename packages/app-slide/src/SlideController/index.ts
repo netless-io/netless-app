@@ -208,7 +208,10 @@ export class SlideControllerBase {
       } else {
         setTimeout(() => {
           if (this.destroyed || this.ready) return;
-          this.initializationReadyTime = { sourceEpochMs: Date.now(), sourceMonoMs: performance.now() };
+          this.initializationReadyTime = {
+            sourceEpochMs: Date.now(),
+            sourceMonoMs: performance.now(),
+          };
           this.ready = true;
           if (this.isLazySetupMode()) void this.reconcileActivity(true).catch(() => undefined);
           resolve();
