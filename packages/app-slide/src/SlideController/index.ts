@@ -198,6 +198,7 @@ export class SlideControllerBase {
     // this.initialize();
   }
 
+  public initializationReadyTime?: { sourceEpochMs: number; sourceMonoMs: number };
   public ready = false;
   protected resolveReady!: (index: number) => void;
   public readonly readyPromise = new Promise<void>(resolve => {
@@ -206,7 +207,11 @@ export class SlideControllerBase {
         log("[Slide] render end", slideIndex);
       } else {
         setTimeout(() => {
-          if (this.destroyed) return;
+          if (this.destroyed || this.ready) return;
+          this.initializationReadyTime = {
+            sourceEpochMs: Date.now(),
+            sourceMonoMs: performance.now(),
+          };
           this.ready = true;
           if (this.isLazySetupMode()) void this.reconcileActivity(true).catch(() => undefined);
           resolve();

@@ -139,6 +139,11 @@ appOptions: {
 
 ### 更新日志
 
+#### 0.2.111（2026-12-01）
+
+- 支持通过 WindowManager 和 White SDK 上报 WB-488 的 Slide 首帧就绪时间。
+- `justSildeReadonly` 类型接受可选布尔值。
+
 #### 0.2.110（2026-11-13）
 
 - 新增 `appOptions.enableHotKey`，默认开启，设为 `false` 时仅关闭上下左右方向键快捷键。

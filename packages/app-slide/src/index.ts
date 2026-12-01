@@ -101,7 +101,7 @@ export interface AppOptions
   /** Specify the behavior after hiding the slide; Freeze will destroy the slide and replace it with a snapshot, while Pause simply pauses the slide @default: 'frozen' */
   invisibleBehavior?: "frozen" | "pause";
   /** just readonly, no operate silder */
-  justSildeReadonly?: true;
+  justSildeReadonly?: boolean;
   /** enable arrow-key navigation @default true */
   enableHotKey?: boolean;
   /** footer navigation button behavior @default 'page' */
@@ -221,9 +221,15 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any).slideController = slideController;
       }
+      const initializationGeneration = (context as any).initializationGeneration;
       slideController.readyPromise
         .then(() => {
           if (disposed) return;
+          context.dispatchAppEvent("roomInitializationProgress", {
+            status: "success",
+            appGeneration: initializationGeneration,
+            ...slideController.initializationReadyTime,
+          });
           options.onReady();
         })
         .catch(error => {
