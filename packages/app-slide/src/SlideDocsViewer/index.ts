@@ -426,7 +426,12 @@ export class SlideDocsViewer {
     this.context.getAppProxy?.()?.scheduleBoxSizeSync?.();
   }
 
-  protected onError = ({ error, index }: { error: Error; index: number }) => {
+  protected onError = ({ error, index, isPreload }: { error: Error; index: number; isPreload?: boolean }) => {
+    if (isPreload) {
+      this.slideController?.onRenderError?.(error, index, { isPreload });
+      logger.error("[Slide] preload resource decode error", this.appId, error);
+      return;
+    }
     this.viewer.setPaused();
     if (this.slideController?.showRenderError) {
       const page = index > 0 ? index : this.slideController.page;

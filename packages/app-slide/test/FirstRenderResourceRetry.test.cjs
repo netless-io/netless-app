@@ -8,8 +8,9 @@ const code = transformSync(readFileSync("src/index.ts", "utf8"), {
   define: { "import.meta.env.DEV": "false", __APP_VERSION__: '"test"' },
 }).code;
 
-async function testFirstRender(errorType) {
+async function testFirstRender(errorType, info) {
   let destroyed = false;
+  let preloadCaseReady = false;
   let onDestroy;
   const reports = [];
   const appModule = { exports: {} };
@@ -19,9 +20,19 @@ async function testFirstRender(errorType) {
   class SlideController {
     constructor(options) {
       this.ready = false;
-      this.readyPromise = new Promise(() => undefined);
       this.slide = { doRenderSlide: async index => { retries.push(index); } };
-      queueMicrotask(() => options.onRenderError(renderError, 1));
+      this.readyPromise = new Promise(resolve => {
+        queueMicrotask(() => {
+          options.onRenderError(renderError, 1, info);
+          if (info?.isPreload) {
+            setTimeout(() => {
+              this.ready = true;
+              preloadCaseReady = true;
+              resolve(1);
+            }, 150);
+          }
+        });
+      });
     }
   }
   class SlideDocsViewer {
@@ -74,19 +85,24 @@ async function testFirstRender(errorType) {
   if (errorType === "RESOURCE_ERROR") {
     const result = await setup;
     assert.equal(destroyed, false);
-    await result.slide().doRenderSlide(1);
-    assert.deepEqual(retries, [1]);
+    if (info?.isPreload) {
+      assert.equal(preloadCaseReady, true, "preload error must not finish setup before the first render");
+    } else {
+      await result.slide().doRenderSlide(1);
+      assert.deepEqual(retries, [1]);
+    }
     await onDestroy();
   } else {
     await assert.rejects(setup, /first render failed before ready/);
   }
-  assert.deepEqual(reports, [[renderError, 1]]);
+  assert.deepEqual(reports, [info ? [renderError, 1, info] : [renderError, 1]]);
   assert.equal(destroyed, true);
 }
 
 (async () => {
   await testFirstRender("RESOURCE_ERROR");
   await testFirstRender("RUNTIME_ERROR");
+  await testFirstRender("RESOURCE_ERROR", { isPreload: true });
   console.log("app-slide first render resource recovery passed");
 })().catch(error => {
   console.error(error);

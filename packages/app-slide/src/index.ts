@@ -56,6 +56,7 @@ export interface ResourceRetryInfo {
 }
 
 export type SlideRenderError = Error & { errorType?: string };
+export type SlideRenderErrorInfo = { isPreload: boolean };
 
 export interface AppOptions
   extends Pick<
@@ -106,7 +107,7 @@ export interface AppOptions
   /** fix windows 11 nvidia rendering bug, downside: render next page slows down */
   enableNvidiaDetect?: boolean;
   /** custom error handler */
-  onRenderError?: (error: SlideRenderError, pageIndex: number) => void;
+  onRenderError?: (error: SlideRenderError, pageIndex: number, info?: SlideRenderErrorInfo) => void;
   /** whether to show an overlay of error message @default: true */
   showRenderError?: boolean;
   /** Specify the behavior after hiding the slide; Freeze will destroy the slide and replace it with a snapshot, while Pause simply pauses the slide @default: 'frozen' */
@@ -214,7 +215,11 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
         ...options,
         onPageChanged,
         onNavigate: options.onNavigate,
-        onRenderError: (error, pageIndex) => {
+        onRenderError: (error, pageIndex, info) => {
+          if (info?.isPreload) {
+            appOptions.onRenderError?.(error, pageIndex, info);
+            return;
+          }
           if (!slideControllerRef?.ready) {
             if (error.errorType === "RESOURCE_ERROR" && pageIndex > 0) {
               // Return the existing AppResult so the client can retry on the same Slide.
