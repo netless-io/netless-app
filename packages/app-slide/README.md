@@ -108,6 +108,30 @@ Parameters:
 
    This option is read when the App initializes.
 
+### Student-side recovery after a slide resource failure
+
+Register `onResourceMaxRetries(url, error, info)` in `WindowManager.register()` under `appOptions`. The callback runs when the built-in loader exhausts its retries. `info` contains the presentation window ID (`appId`), the Slide instance ID (`slideId`), the one-based `pageIndex` (`null` if the resource is not tied to a page), and `isPreload`.
+
+Show your recovery dialog when `isPreload` is `false` and `pageIndex` is positive. Save both IDs from the failure. When the user clicks Retry, use the connected room's `manager` to find the original presentation and verify that it still has the same Slide instance.
+
+```ts
+import type { AppResult, ResourceRetryInfo } from "@netless/app-slide";
+
+async function recoverPresentation(info: ResourceRetryInfo) {
+  const app = manager.queryOne(info.appId);
+  const result = app?.appResult as unknown as AppResult | undefined;
+  if (!result) throw new Error("The presentation is unavailable or still loading.");
+  if (result.slide()?.slideId !== info.slideId) {
+    throw new Error("The original Slide instance is no longer available.");
+  }
+  await result.recoverSlideSync();
+}
+```
+
+Keep the dialog open while recovery is pending. `recoverSlideSync()` restores the latest synchronized page known to the student and replays the pending operations for that page. The failure's `pageIndex` is for display. If recovery rejects, handle `error.code` to distinguish `SLIDE_SYNC_RECOVERY_UNAVAILABLE` (no usable synchronization state) and `SLIDE_SYNC_RECOVERY_CANCELLED` (the recovery was cancelled).
+
+Use `onRenderError(error, pageIndex, info?)` to observe page-level errors. Preload decoding errors carry `info.isPreload === true`. Set `showRenderError: false` to hide the error text inside the presentation while continuing to receive the callbacks.
+
 ### Preview
 
 ```ts
