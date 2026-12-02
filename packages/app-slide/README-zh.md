@@ -95,6 +95,23 @@ manager.addApp({
 
    该选项在 App 初始化时读取。
 
+### 学生端课件资源恢复
+
+在 `WindowManager.register()` 的 `appOptions` 中设置 `onResourceMaxRetries(url, error, info)`，可以收到资源重试耗尽通知。`info` 包含 `appId`（课件窗口 ID）、`slideId`（Slide 实例 ID）、`pageIndex`（从 1 开始，不对应某页时为 `null`）和 `isPreload`。
+
+客户应用可在 `isPreload === false` 且 `pageIndex > 0` 时显示恢复弹框。点击恢复时，用通知中的 `appId` 查询原课件，再用 `slideId` 核对实例。
+
+```ts
+const appResult = manager.queryOne(info.appId)?.appResult;
+if (appResult?.slide()?.slideId === info.slideId) {
+  await appResult.recoverSlideSync();
+}
+```
+
+`recoverSlideSync()` 恢复学生端已收到的同步页和该页待补操作。客户可等待 Promise 成功后关闭弹框。`SLIDE_SYNC_RECOVERY_UNAVAILABLE` 表示当前缺少可用的同步基准，`SLIDE_SYNC_RECOVERY_CANCELLED` 表示恢复已取消。通过 `error.code` 判断这两种结果。
+
+`onRenderError(error, pageIndex, info?)` 可用于页面错误提示。前台错误沿用原有参数，预加载解码错误带 `info.isPreload === true`。`showRenderError: false` 可关闭课件内的错误文字，客户应用仍可接收回调。
+
 ### Slide 播放与渲染选项
 
 以下选项均设置在 `WindowManager.register()` 的 `appOptions` 顶层。app-slide 会将渲染参数组装到 Slide 的 `renderOptions`，其余参数直接传给 Slide。未设置时沿用 Slide 的默认行为。
