@@ -178,8 +178,8 @@ export class SlidePreviewer {
     this.viewer.setPaused();
   };
 
-  protected onError = ({ error }: { error: Error }) => {
-    this.viewer.setPaused();
+  protected onError = ({ error, isPreload }: { error: Error; isPreload?: boolean }) => {
+    if (!isPreload) this.viewer.setPaused();
     console.warn("[Slide] render error", error);
   };
 
