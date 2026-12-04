@@ -318,7 +318,7 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
         };
         const onPhaseChanged = (phase: RoomPhase) => {
           if (phase !== "connected") {
-            docsViewer?.slideController?.slide.invalidateSyncRecovery();
+            docsViewer?.slideController?.invalidateSyncRecovery();
           }
         };
         room.callbacks.on("onRoomStateChanged", onRoomStateChanged);
@@ -429,15 +429,15 @@ const SlideApp: NetlessApp<Attributes, MagixEvents, AppOptions, AppResult> = {
             })
           );
         }
-        const slide = docsViewer?.slideController?.slide;
-        if (!slide || (room && room.phase !== "connected")) {
+        const controller = docsViewer?.slideController;
+        if (!controller?.slide || (room && room.phase !== "connected")) {
           return Promise.reject(
             Object.assign(new Error("[Slide] sync recovery unavailable"), {
               code: "SLIDE_SYNC_RECOVERY_UNAVAILABLE",
             })
           );
         }
-        return slide.recoverSlideSync();
+        return controller.recoverSlideSync();
       },
       onPptMediaPermissionRequest: callback => {
         const slide = docsViewer?.slideController?.slide;

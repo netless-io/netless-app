@@ -38,6 +38,7 @@ function fixture(initial: any = snapshot(2), isAddApp = false) {
   const room = {
     uid: "reader",
     observerId: 22,
+    phase: "connected",
     logger: { info: noop, debug: noop, warn: noop, error: (...args: any[]) => errors.push(args) },
   };
   const storage = {
@@ -559,7 +560,7 @@ async function main() {
     );
     await f.c.destroy();
   }
-  {
+  for (const interruptWithReconnect of [false, true]) {
     const f = fixture();
     f.installLifecycle();
     f.restores[0].done.resolve();
@@ -571,7 +572,9 @@ async function main() {
     f.restores[1].done.resolve();
     await tick();
     f.signal(3);
-    f.restores[2].done.reject(new Error("post-release snapshot failed"));
+    f.restores[2].done.reject(Object.assign(new Error("post-release snapshot failed"), {
+      errorType: "RESOURCE_ERROR",
+    }));
     await failure;
     f.signal(4);
     assert.deepEqual(
@@ -580,17 +583,24 @@ async function main() {
       "failed post-release storage cannot release queued or new signals"
     );
     f.update(snapshot(4));
-    const retry = f.c.unfreeze();
+    const retry = f.c.recoverSlideSync();
+    assert.equal(f.c.recoverSlideSync(), retry, "concurrent clicks join the same recovery");
     await tick();
     f.restores[3].done.resolve();
     await tick();
     assert.equal(f.restores[4].state.currentSlideIndex, 4);
-    f.restores[4].done.resolve();
-    await retry;
-    assert.deepEqual(
-      f.received.map(e => e.index),
-      [3, 4]
-    );
+    if (interruptWithReconnect) {
+      const cancelled = assert.rejects(retry, { code: "SLIDE_SYNC_RECOVERY_CANCELLED" });
+      f.c.slide.invalidateSyncRecovery = noop;
+      f.c.invalidateSyncRecovery();
+      f.restores[4].done.resolve();
+      await cancelled;
+      assert.deepEqual(f.received, [], "connection change keeps signals out of the abandoned restore");
+    } else {
+      f.restores[4].done.resolve();
+      await retry;
+      assert.deepEqual(f.received.map(e => e.index), [3, 4]);
+    }
     assert.equal(f.maxActiveRestores(), 1);
     await f.c.destroy();
   }
