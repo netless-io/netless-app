@@ -18,6 +18,7 @@ try {
   for (const name of [
     "SceneSync",
     "SlideControllerSync",
+    "RenderCallbacks",
     "BootstrapStorage",
     "SharedMediaVolume",
   ]) {

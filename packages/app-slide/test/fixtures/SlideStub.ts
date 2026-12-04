@@ -15,7 +15,9 @@ export const SLIDE_EVENTS = Object.fromEntries(
 );
 
 // Rendering is replaced; the Controller, config construction, transport and listeners are real.
+let nextSlideId = 0;
 export class Slide extends EventEmitter {
+  public readonly slideId = `slide-${++nextSlideId}`;
   public slideCount = 3;
   public slideState = { currentSlideIndex: 1 };
   constructor(public config: Record<string, unknown>) {
