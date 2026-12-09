@@ -604,6 +604,66 @@ async function main() {
     assert.equal(f.maxActiveRestores(), 1);
     await f.c.destroy();
   }
+  for (const outcome of ["local-success", "local-failure", "snapshot-failure"] as const) {
+    const f = fixture(snapshot(4));
+    f.installLifecycle();
+    f.restores[0].done.resolve();
+    await tick();
+    await f.c.freeze();
+    f.update(undefined);
+    const resourceError = Object.assign(new Error("frozen snapshot failed"), {
+      errorType: "RESOURCE_ERROR",
+    });
+    const unfreezeFailed = assert.rejects(f.c.unfreeze(), /frozen snapshot failed/);
+    await tick();
+    f.restores[1].done.reject(resourceError);
+    await unfreezeFailed;
+
+    const localRetry = deferred();
+    let localRetries = 0;
+    f.c.slide.recoverSlideSync = () => {
+      localRetries++;
+      return localRetry.promise;
+    };
+    const retry = f.c.recoverSlideSync();
+    const snapshotFailed = outcome === "snapshot-failure";
+    const result = snapshotFailed ? assert.rejects(retry, /room snapshot failed/) : retry;
+    let settled = false;
+    const onSettled = () => {
+      settled = true;
+    };
+    void retry.then(onSettled, onSettled);
+    await tick();
+    f.restores[2].done.resolve();
+    await tick();
+    assert.equal(localRetries, 1);
+
+    f.update(snapshot(5));
+    f.signal(6);
+    assert.equal(f.restores.length, 3, "room snapshot waits for the local retry");
+    assert.deepEqual(f.received, [], "the page 6 signal waits for recovery");
+    if (outcome === "local-failure") {
+      localRetry.reject(resourceError);
+    } else {
+      localRetry.resolve();
+    }
+
+    await tick();
+    assert.equal(f.restores[3].state.currentSlideIndex, 5);
+    assert.equal(settled, false, "recovery waits for the room snapshot to finish");
+    assert.deepEqual(f.received, [], "live signals still wait while page 5 is loading");
+    if (snapshotFailed) {
+      f.restores[3].done.reject(
+        Object.assign(new Error("room snapshot failed"), { errorType: "RESOURCE_ERROR" })
+      );
+    } else {
+      f.restores[3].done.resolve();
+    }
+    await result;
+    assert.deepEqual(f.received.map(e => e.index), snapshotFailed ? [] : [6]);
+    assert.deepEqual(f.writes, [], "recovery is local to the student");
+    await f.c.destroy();
+  }
   {
     const f = fixture();
     f.installLifecycle();

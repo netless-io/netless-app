@@ -951,16 +951,22 @@ export class SlideControllerBase {
           }
           this.slide.notifyFrameResize();
           const state = this.context.storage.state.state;
-          if (state) this.queueStorageState(state, true);
           // Recreated Players need the latest snapshot even if its JSON is unchanged.
-          this.storageBlocked = false;
+          if (state) this.queueStorageState(state, true);
           if (!state && this.unfreezeResourceFailed) {
-            // A locally cached frozen state can be the only snapshot available.
-            await this.slide.recoverSlideSync();
-          } else {
-            this.startStorageRestore(true);
-            await Promise.race([this.storageRestoreTask, this.destroyedSignal]);
+            // Keep incoming room snapshots queued while retrying the local frozen state.
+            try {
+              await this.slide.recoverSlideSync();
+            } catch (error) {
+              // A queued room snapshot can supersede the failed local retry.
+              if (!this.pendingStorageState) throw error;
+            }
+            assertRecoveryActive();
+            if (this.destroyed) return;
           }
+          this.storageBlocked = false;
+          this.startStorageRestore(true);
+          await Promise.race([this.storageRestoreTask, this.destroyedSignal]);
           assertRecoveryActive();
           // Only a completed recovery enables batching. A deferred freeze
           // before ready must keep ordinary live delivery on its FIFO path.
