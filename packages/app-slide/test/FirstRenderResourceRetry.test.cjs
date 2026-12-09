@@ -62,6 +62,12 @@ async function testFirstRender(errorType, info) {
         });
       });
     }
+    invalidateSyncRecovery() {
+      this.slide.invalidateSyncRecovery();
+    }
+    recoverSlideSync() {
+      return this.slide.recoverSlideSync();
+    }
   }
   class SlideDocsViewer {
     constructor(options) {

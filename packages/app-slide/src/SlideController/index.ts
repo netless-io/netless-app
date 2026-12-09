@@ -704,6 +704,8 @@ export class SlideControllerBase {
 
   public isFrozen = false;
   private resourceStateUnknown = false;
+  private unfreezeResourceFailed = false;
+  private unfreezeRecovery?: { promise: Promise<void>; cancel: () => void };
   private managedActivity = false;
   protected _toFreeze: -1 | 0 | 1 = 0; // -1: unfreeze, 0: no change, 1: freeze
 
@@ -827,6 +829,7 @@ export class SlideControllerBase {
         this._toFreeze = 1;
       }
       this.resourceStateUnknown = false;
+      this.unfreezeResourceFailed = false;
     } catch (error) {
       this.resourceStateUnknown = true;
       this.isFrozen = previousIsFrozen;
@@ -837,7 +840,47 @@ export class SlideControllerBase {
 
   public unfreeze = (): Promise<void> => this.enqueueLifecycle(this.unfreezeRuntime);
 
-  private unfreezeRuntime = async (): Promise<void> => {
+  public invalidateSyncRecovery(): void {
+    this.unfreezeRecovery?.cancel();
+    this.slide.invalidateSyncRecovery();
+  }
+
+  public recoverSlideSync(): Promise<void> {
+    if (this.unfreezeRecovery) return this.unfreezeRecovery.promise;
+    if (!this.unfreezeResourceFailed) return this.slide.recoverSlideSync();
+
+    let cancelled = false;
+    const assertActive = () => {
+      if (
+        cancelled ||
+        this.destroyed ||
+        !this.visible ||
+        !this.shouldBeActive() ||
+        (this.room && this.room.phase !== "connected")
+      ) {
+        throw Object.assign(new Error("[Slide] unfreeze recovery cancelled"), {
+          code: "SLIDE_SYNC_RECOVERY_CANCELLED",
+        });
+      }
+    };
+    const promise = this.enqueueLifecycle(async () => {
+      assertActive();
+      await this.unfreezeRuntime(assertActive);
+    })
+      .then(assertActive)
+      .finally(() => {
+        this.unfreezeRecovery = undefined;
+      });
+    this.unfreezeRecovery = {
+      promise,
+      cancel: () => {
+        cancelled = true;
+      },
+    };
+    return promise;
+  }
+
+  private unfreezeRuntime = async (assertRecoveryActive: () => void = noop): Promise<void> => {
     if (!this.visible) return;
     if (!this.isFrozen && this.ready && !this.resourceStateUnknown) return;
     const previousIsFrozen = this.isFrozen;
@@ -898,6 +941,7 @@ export class SlideControllerBase {
           // Only player creation holds the global WebGL queue. Full restoration
           // holds this controller's state queue, not other Apps' resource work.
           await Promise.all([created, Promise.race([restored, this.destroyedSignal])]);
+          assertRecoveryActive();
           if (this.destroyed) return;
           if (this.isLazySetupMode() && !this.shouldBeActive()) {
             // The Player exists, but activation did not apply the latest snapshot.
@@ -907,11 +951,23 @@ export class SlideControllerBase {
           }
           this.slide.notifyFrameResize();
           const state = this.context.storage.state.state;
-          if (state) this.queueStorageState(state, true);
           // Recreated Players need the latest snapshot even if its JSON is unchanged.
+          if (state) this.queueStorageState(state, true);
+          if (!state && this.unfreezeResourceFailed) {
+            // Keep incoming room snapshots queued while retrying the local frozen state.
+            try {
+              await this.slide.recoverSlideSync();
+            } catch (error) {
+              // A queued room snapshot can supersede the failed local retry.
+              if (!this.pendingStorageState) throw error;
+            }
+            assertRecoveryActive();
+            if (this.destroyed) return;
+          }
           this.storageBlocked = false;
           this.startStorageRestore(true);
           await Promise.race([this.storageRestoreTask, this.destroyedSignal]);
+          assertRecoveryActive();
           // Only a completed recovery enables batching. A deferred freeze
           // before ready must keep ordinary live delivery on its FIFO path.
           this.pendingFrozenSyncBatch = true;
@@ -923,9 +979,15 @@ export class SlideControllerBase {
         this._toFreeze = -1;
       }
       this.resourceStateUnknown = false;
+      this.unfreezeResourceFailed = false;
     } catch (error) {
       this.resourceStateUnknown = true;
-      if (this.invisibleBehavior === "frozen") this.storageBlocked = true;
+      if (this.invisibleBehavior === "frozen") {
+        this.storageBlocked = true;
+        if ((error as { errorType?: string } | null)?.errorType === "RESOURCE_ERROR") {
+          this.unfreezeResourceFailed = true;
+        }
+      }
       this.isFrozen = previousIsFrozen;
       this._toFreeze = previousToFreeze;
       throw error;
