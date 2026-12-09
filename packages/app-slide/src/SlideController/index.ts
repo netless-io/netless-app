@@ -136,6 +136,7 @@ export class SlideControllerBase {
   protected readonly onTransitionStart: SlideControllerOptions["onTransitionStart"];
   protected readonly onTransitionEnd: SlideControllerOptions["onTransitionEnd"];
   protected readonly onError: SlideControllerOptions["onError"];
+  private renderCallbacksInstalled = false;
 
   protected storageSyncActive: boolean;
   private storageSnapshotKey?: string;
@@ -322,6 +323,7 @@ export class SlideControllerBase {
     slide.on(SLIDE_EVENTS.syncDispatch, this.onSyncDispatch);
 
     slide.on(SLIDE_EVENTS.renderEnd, this.resolveReady);
+    this.registerRenderCallbacks();
 
     this.sideEffect.add(() => {
       document.addEventListener("visibilitychange", this.onVisibilityChange);
@@ -340,6 +342,36 @@ export class SlideControllerBase {
         }
       };
     });
+  }
+
+  private registerRenderCallbacks(): void {
+    if (this.renderCallbacksInstalled) return;
+    const { context, slide } = this;
+    const { onRenderStart, onRenderEnd } = context.getAppOptions() || {};
+    this.renderCallbacksInstalled = true;
+
+    const observe = (
+      event: typeof SLIDE_EVENTS.renderStart | typeof SLIDE_EVENTS.renderEnd,
+      callback: AppOptions["onRenderStart"]
+    ) => {
+      if (!callback) return;
+      const listener = (pageIndex: number) => {
+        if (this.destroyed) return;
+        try {
+          callback(pageIndex, context.appId);
+        } catch (error) {
+          logger.error(`[Slide] ${event} callback failed`, context.appId, error);
+        }
+      };
+      if (event === SLIDE_EVENTS.renderStart) {
+        slide.on(SLIDE_EVENTS.renderStart, listener);
+      } else {
+        slide.on(SLIDE_EVENTS.renderEnd, listener);
+      }
+      this.sideEffect.addDisposer(() => slide.removeListener(event, listener));
+    };
+    observe(SLIDE_EVENTS.renderStart, onRenderStart);
+    observe(SLIDE_EVENTS.renderEnd, onRenderEnd);
   }
 
   protected onSyncDispatch = (event: SyncEvent) => {
@@ -1104,6 +1136,22 @@ export class SlideController extends SlideControllerBase {
     this.slide = this.createSlide(props.anchor, {
       whiteTracker: getRoomTracker(props.context.getDisplayer()),
     });
-    this.initialize();
+    try {
+      const { context } = props;
+      const registerSlideInstance = context.getAppOptions()?.registerSlideInstance;
+      if (registerSlideInstance) {
+        this.sideEffect.addDisposer(registerSlideInstance(this.slide.slideId, context.appId));
+      }
+      this.initialize();
+    } catch (error) {
+      void this.destroy().catch(cleanupError => {
+        logger.error(
+          "[Slide] cleanup after initialization failed",
+          props.context.appId,
+          cleanupError
+        );
+      });
+      throw error;
+    }
   }
 }

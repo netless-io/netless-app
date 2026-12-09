@@ -108,6 +108,12 @@ export interface AppOptions
   forceCanvas?: boolean;
   /** fix windows 11 nvidia rendering bug, downside: render next page slows down */
   enableNvidiaDetect?: boolean;
+  /** Notifies when this client begins rendering a one-based page. */
+  onRenderStart?: (pageIndex: number, appId: string) => void;
+  /** Notifies when this client successfully renders a one-based page. */
+  onRenderEnd?: (pageIndex: number, appId: string) => void;
+  /** @internal Registers the Slide instance with the host before its first render. */
+  registerSlideInstance?: (slideId: string, appId: string) => () => void;
   /** custom error handler */
   onRenderError?: (error: SlideRenderError, pageIndex: number, info?: SlideRenderErrorInfo) => void;
   /** whether to show an overlay of error message @default: true */
