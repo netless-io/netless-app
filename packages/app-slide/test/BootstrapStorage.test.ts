@@ -572,9 +572,11 @@ async function main() {
     f.restores[1].done.resolve();
     await tick();
     f.signal(3);
-    f.restores[2].done.reject(Object.assign(new Error("post-release snapshot failed"), {
-      errorType: "RESOURCE_ERROR",
-    }));
+    f.restores[2].done.reject(
+      Object.assign(new Error("post-release snapshot failed"), {
+        errorType: "RESOURCE_ERROR",
+      })
+    );
     await failure;
     f.signal(4);
     assert.deepEqual(
@@ -595,11 +597,18 @@ async function main() {
       f.c.invalidateSyncRecovery();
       f.restores[4].done.resolve();
       await cancelled;
-      assert.deepEqual(f.received, [], "connection change keeps signals out of the abandoned restore");
+      assert.deepEqual(
+        f.received,
+        [],
+        "connection change keeps signals out of the abandoned restore"
+      );
     } else {
       f.restores[4].done.resolve();
       await retry;
-      assert.deepEqual(f.received.map(e => e.index), [3, 4]);
+      assert.deepEqual(
+        f.received.map(e => e.index),
+        [3, 4]
+      );
     }
     assert.equal(f.maxActiveRestores(), 1);
     await f.c.destroy();
@@ -660,7 +669,10 @@ async function main() {
       f.restores[3].done.resolve();
     }
     await result;
-    assert.deepEqual(f.received.map(e => e.index), snapshotFailed ? [] : [6]);
+    assert.deepEqual(
+      f.received.map(e => e.index),
+      snapshotFailed ? [] : [6]
+    );
     assert.deepEqual(f.writes, [], "recovery is local to the student");
     await f.c.destroy();
   }
