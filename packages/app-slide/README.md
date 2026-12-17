@@ -159,7 +159,7 @@ WindowManager.register({
 
 The two waiting options require `onDemandRendering`. Enable all three for slides that mix animations and media. Playing media, infinite GIFs, and unsupported dynamic content may still draw continuously. Savings depend on the presentation, browser, and device.
 
-These options are read when creating each Slide instance, including instances recreated after freezing. Changing the original `appOptions` object does not automatically update an existing instance. Omitted options retain the disabled defaults.
+These options are read when a new Slide instance is created. Normal freezing and resuming reuse the same Slide instance and retain its rendering configuration without rereading the registered options. Changing the original `appOptions` object does not automatically update an existing instance. Omitted options retain the disabled defaults.
 
 ### Preview
 
