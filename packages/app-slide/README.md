@@ -132,6 +132,35 @@ Keep the dialog open while recovery is pending. `recoverSlideSync()` restores th
 
 Use `onRenderError(error, pageIndex, info?)` to observe page-level errors. Preload decoding errors carry `info.isPreload === true`. Set `showRenderError: false` to hide the error text inside the presentation while continuing to receive the callbacks.
 
+### On-demand rendering
+
+Enable on-demand rendering through `appOptions` before joining the room:
+
+```ts
+WindowManager.register({
+  kind: "Slide",
+  src: async () => {
+    const app = await import("@netless/app-slide");
+    return app.default ?? app;
+  },
+  appOptions: {
+    onDemandRendering: true,
+    onDemandAnimationWaiting: true,
+    onDemandMediaWaiting: true,
+  },
+});
+```
+
+| Option                     | Default | Behavior                                                                   |
+| -------------------------- | ------- | -------------------------------------------------------------------------- |
+| `onDemandRendering`        | `false` | Skip unchanged main-canvas draws on static slides after their first frame  |
+| `onDemandAnimationWaiting` | `false` | Skip unchanged draws while tracked animations are waiting or finished      |
+| `onDemandMediaWaiting`     | `false` | Skip unchanged draws while tracked media or completed finite GIFs are idle |
+
+The two waiting options require `onDemandRendering`. Enable all three for slides that mix animations and media. Playing media, infinite GIFs, and unsupported dynamic content may still draw continuously. Savings depend on the presentation, browser, and device.
+
+These options are read when creating each Slide instance, including instances recreated after freezing. Changing the original `appOptions` object does not automatically update an existing instance. Omitted options retain the disabled defaults.
+
 ### Preview
 
 ```ts

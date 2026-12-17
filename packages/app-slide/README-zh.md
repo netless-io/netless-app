@@ -136,6 +136,35 @@ appOptions: {
 }
 ```
 
+### 按需渲染
+
+在加入房间前，通过 `WindowManager.register()` 的 `appOptions` 开启按需渲染：
+
+```ts
+WindowManager.register({
+  kind: "Slide",
+  src: async () => {
+    const app = await import("@netless/app-slide");
+    return app.default ?? app;
+  },
+  appOptions: {
+    onDemandRendering: true,
+    onDemandAnimationWaiting: true,
+    onDemandMediaWaiting: true,
+  },
+});
+```
+
+| 选项                       | 默认值  | 作用                                                                    |
+| -------------------------- | ------- | ----------------------------------------------------------------------- |
+| `onDemandRendering`        | `false` | 总开关：静态页面在首帧完成后，按画面变化补画                            |
+| `onDemandAnimationWaiting` | `false` | 依赖总开关：已追踪的页内动画等待触发或播放结束时，减少无变化时的绘制    |
+| `onDemandMediaWaiting`     | `false` | 依赖总开关：已追踪的音视频空闲或有限 GIF 播放结束时，减少无变化时的绘制 |
+
+建议同时开启三个选项，以覆盖动画和媒体混合页面。正在播放的音视频、无限循环 GIF 及未覆盖的动态内容仍可能连续绘制；实际收益取决于课件、浏览器和设备。
+
+这些选项在创建 Slide 实例时读取，包括冻结释放后重新创建的实例。仅修改原有 `appOptions` 对象不会自动更新已创建的实例。未配置时沿用默认关闭的行为。
+
 ### PPT 共享音量（按需启用）
 
 `appOptions.enableSharedMediaVolume` 默认 `false`：不显示音量按钮，不发起或跟随共享音量调整，原播放控件和本地音量 API 保持可用。需要此功能时，所有参与端使用配套的新版本并统一设置：

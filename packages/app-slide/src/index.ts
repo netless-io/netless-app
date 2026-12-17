@@ -85,6 +85,9 @@ export interface AppOptions
       ISlideRenderOptions,
       | "transitionResolutionLevel"
       | "antialias"
+      | "onDemandRendering"
+      | "onDemandAnimationWaiting"
+      | "onDemandMediaWaiting"
       | "localGifMaxCompressedBytes"
       | "localGifMaxWorkingSetBytes"
     > {
