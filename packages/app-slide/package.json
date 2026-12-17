@@ -1,6 +1,6 @@
 {
   "name": "@netless/app-slide",
-  "version": "0.2.113",
+  "version": "0.2.114",
   "main": "dist/main.cjs.js",
   "module": "dist/main.es.js",
   "types": "dist/index.d.ts",
@@ -32,7 +32,7 @@
     "@babel/standalone": "7.29.8",
     "@juggle/resize-observer": "^3.3.1",
     "@netless/appliance-plugin": "1.1.38",
-    "@netless/slide": "1.4.68",
+    "@netless/slide": "1.4.69",
     "@types/color-string": "^1.5.2",
     "abort-controller": "3.0.0",
     "acorn": "8.15.0",
