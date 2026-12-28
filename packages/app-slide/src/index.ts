@@ -1,6 +1,6 @@
 import type { NetlessApp } from "@netless/window-manager";
 import type { RoomPhase, RoomState } from "white-web-sdk";
-import type { ISlideConfig, ISlideRenderOptions } from "@netless/slide";
+import type { GifEvent, GifLoopEvent, ISlideConfig, ISlideRenderOptions } from "@netless/slide";
 import type { MountSlideOptions } from "./SlideDocsViewer";
 import type { Attributes, MagixEvents } from "./typings";
 import type { AddHooks, FreezableSlide } from "./utils/freezer";
@@ -25,6 +25,7 @@ export { SlidePreviewer, default as previewSlide } from "./SlidePreviewer";
 export { DocsViewer } from "./DocsViewer";
 
 export type { Attributes, AddHooks, FreezableSlide };
+export type { GifEvent, GifLoopEvent } from "@netless/slide";
 export {
   Slide,
   SlideController,
@@ -90,6 +91,7 @@ export interface AppOptions
       | "onDemandMediaWaiting"
       | "localGifMaxCompressedBytes"
       | "localGifMaxWorkingSetBytes"
+      | "enableGifEvents"
     > {
   /** show debug controller */
   debug?: boolean;
@@ -115,6 +117,10 @@ export interface AppOptions
   onRenderStart?: (pageIndex: number, appId: string) => void;
   /** Notifies when this client successfully renders a one-based page. */
   onRenderEnd?: (pageIndex: number, appId: string) => void;
+  /** A visible GIF first frame was displayed. Requires enableGifEvents. */
+  onGifShow?: (event: GifEvent, appId: string) => void;
+  /** Every completed loop of this GIF presentation. Requires enableGifEvents. */
+  onGifLoopEnd?: (event: GifLoopEvent, appId: string) => void;
   /** @internal Registers the Slide instance with the host before its first render. */
   registerSlideInstance?: (slideId: string, appId: string) => () => void;
   /** custom error handler */

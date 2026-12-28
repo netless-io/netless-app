@@ -51,11 +51,13 @@ async function main() {
       onDemandRendering: true,
       onDemandAnimationWaiting: true,
       onDemandMediaWaiting: true,
+      enableGifEvents: true,
     },
     {
       onDemandRendering: false,
       onDemandAnimationWaiting: false,
       onDemandMediaWaiting: false,
+      enableGifEvents: false,
     },
     { onDemandRendering: true, onDemandAnimationWaiting: false },
     { onDemandMediaWaiting: true },
@@ -68,6 +70,7 @@ async function main() {
       assert.equal(renderOptions.onDemandRendering, options?.onDemandRendering);
       assert.equal(renderOptions.onDemandAnimationWaiting, options?.onDemandAnimationWaiting);
       assert.equal(renderOptions.onDemandMediaWaiting, options?.onDemandMediaWaiting);
+      assert.equal(renderOptions.enableGifEvents, options?.enableGifEvents);
       assert.equal(renderOptions.minFPS, 25);
       assert.equal(renderOptions.maxFPS, 30);
       await controller.destroy();

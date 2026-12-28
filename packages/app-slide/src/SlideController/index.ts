@@ -15,6 +15,7 @@ import type { AppOptions, SlideRenderError, SlideRenderErrorInfo } from "..";
 
 import { SideEffectManager } from "side-effect-manager";
 import { Slide, SLIDE_EVENTS } from "@netless/slide";
+import type { GifEvent, GifLoopEvent } from "@netless/slide";
 import { clamp } from "../utils/helpers";
 import { cachedGetBgColor } from "../utils/bgcolor";
 import { log, verbose, setRoomLogger, logger } from "../utils/logger";
@@ -347,7 +348,7 @@ export class SlideControllerBase {
   private registerRenderCallbacks(): void {
     if (this.renderCallbacksInstalled) return;
     const { context, slide } = this;
-    const { onRenderStart, onRenderEnd } = context.getAppOptions() || {};
+    const { onRenderStart, onRenderEnd, onGifShow, onGifLoopEnd } = context.getAppOptions() || {};
     this.renderCallbacksInstalled = true;
 
     const observe = (
@@ -372,6 +373,30 @@ export class SlideControllerBase {
     };
     observe(SLIDE_EVENTS.renderStart, onRenderStart);
     observe(SLIDE_EVENTS.renderEnd, onRenderEnd);
+    if (onGifShow) {
+      const listener = (event: GifEvent) => {
+        if (this.destroyed) return;
+        try {
+          onGifShow(event, context.appId);
+        } catch (error) {
+          logger.error("[Slide] gifShow callback failed", context.appId, error);
+        }
+      };
+      slide.on(SLIDE_EVENTS.gifShow, listener);
+      this.sideEffect.addDisposer(() => slide.removeListener(SLIDE_EVENTS.gifShow, listener));
+    }
+    if (onGifLoopEnd) {
+      const listener = (event: GifLoopEvent) => {
+        if (this.destroyed) return;
+        try {
+          onGifLoopEnd(event, context.appId);
+        } catch (error) {
+          logger.error("[Slide] gifLoopEnd callback failed", context.appId, error);
+        }
+      };
+      slide.on(SLIDE_EVENTS.gifLoopEnd, listener);
+      this.sideEffect.addDisposer(() => slide.removeListener(SLIDE_EVENTS.gifLoopEnd, listener));
+    }
   }
 
   protected onSyncDispatch = (event: SyncEvent) => {
@@ -628,6 +653,7 @@ export class SlideControllerBase {
         onDemandMediaWaiting: options.onDemandMediaWaiting,
         localGifMaxCompressedBytes: options.localGifMaxCompressedBytes,
         localGifMaxWorkingSetBytes: options.localGifMaxWorkingSetBytes,
+        enableGifEvents: options.enableGifEvents,
       },
       fixedFrameSize: options.fixedFrameSize,
       resize: options.resize,
