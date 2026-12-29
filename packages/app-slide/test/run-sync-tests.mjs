@@ -19,6 +19,7 @@ try {
     "SceneSync",
     "SlideControllerSync",
     "RenderCallbacks",
+    "GifCallbacks",
     "RenderOptions",
     "BootstrapStorage",
     "SharedMediaVolume",

@@ -495,6 +495,7 @@ export class SlideDocsViewer {
   protected destroyPromise?: Promise<void>;
 
   public unmount(): Promise<this> {
+    this.slideController?.stopGifCallbacks();
     if (!this.unmountPromise) {
       this.unmountPromise = Promise.resolve().then(async () => {
         this.offBoxSizeChange?.();
@@ -525,6 +526,7 @@ export class SlideDocsViewer {
   }
 
   public destroy(): Promise<void> {
+    this.slideController?.stopGifCallbacks();
     if (!this.destroyPromise) {
       this.destroyPromise = Promise.resolve().then(async () => {
         this.sideEffect.flushAll();
