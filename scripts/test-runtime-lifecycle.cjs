@@ -327,7 +327,7 @@ async function testPendingSetupDoesNotMountAfterDestroy() {
   }
 }
 
-async function testViewerTeardown(rejectDestroy) {
+async function testViewerTeardown(rejectDestroy, firstEntry) {
   const clock = new BrowserClock();
   const restore = clock.install();
   try {
@@ -343,8 +343,10 @@ async function testViewerTeardown(rejectDestroy) {
     const viewer = Object.create(SlideDocsViewer.prototype);
     const pending = deferred();
     const counts = { controller: 0, unmount: 0, container: 0, destroy: 0, flush: 0 };
+    let gifCallbacksStopped = false;
     Object.assign(viewer, {
       slideController: {
+        stopGifCallbacks() { gifCallbacksStopped = true; },
         destroy() {
           counts.controller++;
           return pending.promise;
@@ -369,8 +371,15 @@ async function testViewerTeardown(rejectDestroy) {
         },
       },
     });
-    const unmount = viewer.unmount();
-    const destroy = viewer.destroy();
+    const first = viewer[firstEntry]();
+    assert.equal(gifCallbacksStopped, true, `${firstEntry} must synchronously stop GIF callbacks`);
+    assert.equal(counts.controller, 0, "resource cleanup remains deferred");
+    gifCallbacksStopped = false;
+    const otherEntry = firstEntry === "unmount" ? "destroy" : "unmount";
+    const second = viewer[otherEntry]();
+    assert.equal(gifCallbacksStopped, true, `${otherEntry} must also stop GIF callbacks synchronously`);
+    const unmount = firstEntry === "unmount" ? first : second;
+    const destroy = firstEntry === "destroy" ? first : second;
     assert.equal(viewer.unmount(), unmount);
     assert.equal(viewer.destroy(), destroy);
     const expected = new Error("controller failed");
@@ -465,12 +474,14 @@ async function testDocsReady(mode) {
   await testFailedFirstRenderCleansBeforeRetry("render-error");
   await testFailedFirstRenderCleansBeforeRetry("ready-rejection");
   await testPendingSetupDoesNotMountAfterDestroy();
-  await testViewerTeardown(false);
-  await testViewerTeardown(true);
+  for (const entry of ["unmount", "destroy"]) {
+    await testViewerTeardown(false, entry);
+    await testViewerTeardown(true, entry);
+  }
   for (const mode of ["frames", "timeout", "cancel", "no-raf", "cancel-no-raf", "static-timeout"]) {
     await testDocsReady(mode);
   }
-  console.log("Runtime lifecycle: 13 regression cases passed");
+  console.log("Runtime lifecycle: 15 regression cases passed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
