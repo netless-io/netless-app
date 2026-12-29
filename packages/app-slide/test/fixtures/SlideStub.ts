@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 
 export const SLIDE_EVENTS = Object.fromEntries(
   [
-    "gifShow",
+    "gifStateChange",
     "gifLoopEnd",
     "renderStart",
     "renderEnd",

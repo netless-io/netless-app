@@ -15,7 +15,7 @@ import type { AppOptions, SlideRenderError, SlideRenderErrorInfo } from "..";
 
 import { SideEffectManager } from "side-effect-manager";
 import { Slide, SLIDE_EVENTS } from "@netless/slide";
-import type { GifEvent, GifLoopEvent } from "@netless/slide";
+import type { GifStateChangeEvent, GifLoopEvent } from "@netless/slide";
 import { clamp } from "../utils/helpers";
 import { cachedGetBgColor } from "../utils/bgcolor";
 import { log, verbose, setRoomLogger, logger } from "../utils/logger";
@@ -348,7 +348,8 @@ export class SlideControllerBase {
   private registerRenderCallbacks(): void {
     if (this.renderCallbacksInstalled) return;
     const { context, slide } = this;
-    const { onRenderStart, onRenderEnd, onGifShow, onGifLoopEnd } = context.getAppOptions() || {};
+    const { onRenderStart, onRenderEnd, onGifStateChange, onGifLoopEnd } =
+      context.getAppOptions() || {};
     this.renderCallbacksInstalled = true;
 
     const observe = (
@@ -373,21 +374,23 @@ export class SlideControllerBase {
     };
     observe(SLIDE_EVENTS.renderStart, onRenderStart);
     observe(SLIDE_EVENTS.renderEnd, onRenderEnd);
-    if (onGifShow) {
-      const listener = (event: GifEvent) => {
-        if (this.destroyed) return;
+    if (onGifStateChange) {
+      const listener = (event: GifStateChangeEvent) => {
+        if (this.destroyed || this.gifCallbacksStopped) return;
         try {
-          onGifShow(event, context.appId);
+          onGifStateChange(event, context.appId);
         } catch (error) {
-          logger.error("[Slide] gifShow callback failed", context.appId, error);
+          logger.error("[Slide] gifStateChange callback failed", context.appId, error);
         }
       };
-      slide.on(SLIDE_EVENTS.gifShow, listener);
-      this.sideEffect.addDisposer(() => slide.removeListener(SLIDE_EVENTS.gifShow, listener));
+      slide.on(SLIDE_EVENTS.gifStateChange, listener);
+      this.sideEffect.addDisposer(() =>
+        slide.removeListener(SLIDE_EVENTS.gifStateChange, listener)
+      );
     }
     if (onGifLoopEnd) {
       const listener = (event: GifLoopEvent) => {
-        if (this.destroyed) return;
+        if (this.destroyed || this.gifCallbacksStopped) return;
         try {
           onGifLoopEnd(event, context.appId);
         } catch (error) {
@@ -653,7 +656,7 @@ export class SlideControllerBase {
         onDemandMediaWaiting: options.onDemandMediaWaiting,
         localGifMaxCompressedBytes: options.localGifMaxCompressedBytes,
         localGifMaxWorkingSetBytes: options.localGifMaxWorkingSetBytes,
-        enableGifEvents: options.enableGifEvents,
+        playGifOnlyWhenVisible: options.playGifOnlyWhenVisible,
       },
       fixedFrameSize: options.fixedFrameSize,
       resize: options.resize,
@@ -707,6 +710,12 @@ export class SlideControllerBase {
       (window as any).slide = slide;
     }
     return slide;
+  }
+
+  private gifCallbacksStopped = false;
+  /** Fence notifications synchronously; existing queued resource cleanup is unchanged. */
+  public stopGifCallbacks(): void {
+    this.gifCallbacksStopped = true;
   }
 
   protected destroyed = false;

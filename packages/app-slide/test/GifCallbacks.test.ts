@@ -12,8 +12,8 @@ const { SlideController } = require("../src/SlideController");
 async function main() {
   const events: unknown[][] = [];
   const options: AppOptions = {
-    enableGifEvents: true,
-    onGifShow(event, appId) {
+    playGifOnlyWhenVisible: true,
+    onGifStateChange(event, appId) {
       events.push(["show", event, appId]);
     },
     onGifLoopEnd(event, appId) {
@@ -49,17 +49,24 @@ async function main() {
     onTransitionEnd: noop,
     onError: noop,
   });
-  assert.equal(controller.slide.config.renderOptions.enableGifEvents, true);
+  assert.equal(controller.slide.config.renderOptions.playGifOnlyWhenVisible, true);
   const show = {
     taskId: "fixture",
     pageIndex: 1,
     gifId: "picture-2",
     playId: "visit-1",
     durationMs: 240,
+    slideIndex: 1,
+    totalLoops: 0,
+    stepRunId: null,
+    completedLoops: 0,
+    visible: true,
+    state: "playing",
+    reason: "show",
   };
   const loop = { ...show, completedLoops: 1, totalLoops: 0 };
   controller.registerRenderCallbacks();
-  controller.slide.emit("gifShow", show);
+  controller.slide.emit("gifStateChange", show);
   controller.slide.emit("gifLoopEnd", loop);
   assert.deepEqual(events, [
     ["show", show, "gif-app"],
@@ -70,8 +77,16 @@ async function main() {
     show,
     "forward the original event without adding wrapper fields"
   );
+  controller.stopGifCallbacks();
+  controller.slide.emit("gifStateChange", show);
+  controller.slide.emit("gifLoopEnd", loop);
+  assert.equal(
+    events.length,
+    2,
+    "synchronous fence stops notifications before queued resource cleanup"
+  );
   await controller.destroy();
-  controller.slide.emit("gifShow", show);
+  controller.slide.emit("gifStateChange", show);
   controller.slide.emit("gifLoopEnd", loop);
   assert.equal(events.length, 2, "destroyed app must remove both listeners");
   console.log(
